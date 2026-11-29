@@ -41,6 +41,9 @@ concurrency:
 
 permissions: {}
 
+env:
+  PYTHONUNBUFFERED: "1"   # progress lines reach the live log as they happen
+
 jobs:
   train:
     runs-on: ubuntu-latest
