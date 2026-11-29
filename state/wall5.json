@@ -1,0 +1,16 @@
+{
+  "chain": "wall5",
+  "rule": "wall5",
+  "recipe_hash": "eb1e606a559c0711",
+  "seed": 0,
+  "iter": 1,
+  "job": 0,
+  "latest_tag": "wall5-i00001",
+  "net_sha256": "39812bd1ddf80580b4c7cdcdab9c742fcc801231b97727457432c7bf0750190c",
+  "retention_gaps": [
+    -0.1385
+  ],
+  "done": false,
+  "created": "2026-11-29T21:40:02+00:00",
+  "updated": "2026-11-29T21:53:47+00:00"
+}
