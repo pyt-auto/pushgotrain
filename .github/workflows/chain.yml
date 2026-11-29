@@ -1,0 +1,95 @@
+# One job of a training chain. Exported to .github/workflows/chain.yml in the
+# public training repo. Started by hand, by the previous job of the same chain,
+# or (later) by the watchdog. A job resumes from the chain's latest release,
+# trains until its time guard, publishes a release, commits state/<chain>.json,
+# and dispatches the next job unless the chain is finished.
+name: chain
+
+on:
+  workflow_dispatch:
+    inputs:
+      rule:
+        description: Rule to train
+        type: choice
+        options: [wall5, cliff5]
+        default: wall5
+      tiny:
+        description: Tiny test chain (shrunken recipe, separate chain)
+        type: boolean
+        default: true
+      target_iters:
+        description: Total iterations for the chain (blank = the recipe's)
+        type: string
+        default: "3"
+      iters_per_job:
+        description: Iterations per job (blank = until the time guard)
+        type: string
+        default: "1"
+      budget_secs:
+        description: Time budget per job in seconds
+        type: string
+        default: "18900"
+      chain_next:
+        description: Dispatch the next job when this one finishes
+        type: boolean
+        default: true
+
+# One job per chain at a time; a newly dispatched job waits for the running one.
+concurrency:
+  group: chain-${{ inputs.rule }}-${{ inputs.tiny }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write   # publish releases, commit state/<chain>.json
+      actions: write    # dispatch the chain's next job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pushgo/az/requirements.txt
+
+      - name: Install pinned CPU torch
+        run: pip install -q -r pushgo/az/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+
+      - name: Run one chain job
+        id: job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RULE: ${{ inputs.rule }}
+          TINY: ${{ inputs.tiny }}
+          TARGET_ITERS: ${{ inputs.target_iters }}
+          ITERS_PER_JOB: ${{ inputs.iters_per_job }}
+          BUDGET_SECS: ${{ inputs.budget_secs }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          args=(--repo "$GITHUB_REPOSITORY" --rule "$RULE" --budget-secs "$BUDGET_SECS")
+          if [ "$TINY" = "true" ]; then args+=(--tiny --workers 2); else args+=(--workers "$(nproc)"); fi
+          if [ -n "$TARGET_ITERS" ]; then args+=(--target-iters "$TARGET_ITERS"); fi
+          if [ -n "$ITERS_PER_JOB" ]; then args+=(--iters-per-job "$ITERS_PER_JOB"); fi
+          python -m live.run_chain_gh "${args[@]}"
+
+      - name: Dispatch the next job
+        if: inputs.chain_next && steps.job.outputs.done == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RULE: ${{ inputs.rule }}
+          TINY: ${{ inputs.tiny }}
+          TARGET_ITERS: ${{ inputs.target_iters }}
+          ITERS_PER_JOB: ${{ inputs.iters_per_job }}
+          BUDGET_SECS: ${{ inputs.budget_secs }}
+          ITER: ${{ steps.job.outputs.iter }}
+        run: |
+          gh workflow run chain.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f rule="$RULE" -f tiny="$TINY" -f target_iters="$TARGET_ITERS" \
+            -f iters_per_job="$ITERS_PER_JOB" -f budget_secs="$BUDGET_SECS" -f chain_next=true
+          echo "dispatched the next job of chain $RULE (tiny=$TINY) after iter $ITER"

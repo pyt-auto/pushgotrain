@@ -1,0 +1,31 @@
+# AlphaZero training dependencies (milestone M2+).
+#
+# The engine (pushgo/engine.py), the Game adapter (pushgo/az/game.py) and the
+# whole test suite EXCEPT tests/test_az_model.py stay zero-dependency. Only this
+# subpackage's net (model.py) and wrapper (wrapper.py) need torch; install these
+# just for training/eval:
+#
+#     pip install -r pushgo/az/requirements.txt \
+#         --extra-index-url https://download.pytorch.org/whl/cpu
+#
+# CPU is sufficient for the 5x5 probe (the net is tiny and stock MCTS does not
+# batch inference) — see the README hardware note. A CUDA build only helps at
+# 7x7+ with batched inference.
+#
+# CONFIRMATORY RUNS (ROADMAP P0-4): use these EXACT versions so a run is
+# regenerable bit-for-bit (tests/test_az_determinism.py must pass on a fresh
+# venv). Validated interpreter / OS:
+#     Python 3.13.3 on Windows 11 (10.0.26200-SP0)
+# Looser versions are usually fine for casual exploration, but a confirmatory
+# result must cite the pinned versions below.
+#
+# MACHINE NOTE (2026-06-23): numpy==2.2.5 does NOT import on Python 3.14
+# (OverflowError in float128 limit registration — it predates 3.14 support). So:
+#   * CONFIRMATORY AZ runs: use Python 3.13.3 + the EXACT pins below (a fresh venv).
+#   * Python 3.14 dev/LD box: install numpy>=2.4 (verified working: 2.4.3) for a
+#     functional but OFF-PIN env. torch==2.12.0+cpu has a cp314 wheel and the FULL
+#     suite (169 tests incl. test_az_determinism) passes there — but bit-for-bit
+#     cross-machine reproduction vs the 3.13.3 artifacts is NOT guaranteed.
+torch==2.12.0+cpu
+numpy==2.2.5
+pytest==9.0.3
