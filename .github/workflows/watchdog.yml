@@ -1,0 +1,43 @@
+# The chains' watchdog and alarm. Exported to .github/workflows/watchdog.yml in
+# the public training repo. Every 30 minutes it starts any chain job that is due
+# (live/chains.py sets the pace), recovers a job that was cancelled, timed out or
+# lost, and FAILS when a new problem appears (a halted, failing or overdue
+# chain). GitHub emails a scheduled workflow's failures to whoever last edited
+# the cron line below, so that person is the one who gets the alarms.
+name: watchdog
+
+on:
+  schedule:
+    - cron: "17,47 * * * *"   # off the top of the hour, when GitHub drops scheduled runs
+  workflow_dispatch:
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # commit state/_watchdog.json (the open alarms)
+      actions: write    # list chain runs, dispatch chain jobs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Check the chains
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python -m live.watchdog --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

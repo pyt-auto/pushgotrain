@@ -2,8 +2,11 @@
 # public training repo. Started by hand, by the previous job of the same chain,
 # or (later) by the watchdog. A job resumes from the chain's latest release,
 # trains until its time guard, publishes a release, commits state/<chain>.json,
-# and dispatches the next job unless the chain is finished.
+# and dispatches the next job when live/chains.py says so (a paced chain leaves
+# that to the watchdog; a finished or halted chain stops).
 name: chain
+# The watchdog finds a chain's runs by this title.
+run-name: chain ${{ inputs.rule }}${{ inputs.tiny && '-tiny' || '' }}
 
 on:
   workflow_dispatch:
@@ -82,7 +85,7 @@ jobs:
           python -m live.run_chain_gh "${args[@]}"
 
       - name: Dispatch the next job
-        if: inputs.chain_next && steps.job.outputs.done == 'false'
+        if: inputs.chain_next && steps.job.outputs.next == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RULE: ${{ inputs.rule }}

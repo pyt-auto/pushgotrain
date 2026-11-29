@@ -4,7 +4,9 @@ guard, publish.
 State of a chain (store state file `<chain>.json`):
     chain, rule, recipe_hash, seed, iter (iterations completed), job (jobs run),
     latest_tag (release holding the current net + replay window), net_sha256,
-    retention_gaps, done, updated.
+    retention_gaps, done, updated, job_finished (when the last job ended),
+    halted (set when an iteration falls outside the health bands, live/health.py;
+    a halted chain runs nothing until a person removes the key).
 
 A release `<chain>-i<iter>` holds everything needed to continue:
     net.pt         weights + Adam + LR-schedule position (NNetWrapper checkpoint)
@@ -34,6 +36,7 @@ from datetime import datetime, timezone
 from . import recipe as recipe_mod
 from . import replay as replay_io
 from .build import capture
+from .health import check_iteration
 from .iteration import ChainTrainer
 from .validate import GameValidator
 
@@ -83,6 +86,10 @@ def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: in
                                  f"was started with {want!r}; refusing to mix recipes")
     if state["done"] or state["iter"] >= target:
         log(f"[{chain}] already done ({state['iter']}/{target} iterations)")
+        return state
+    if state.get("halted"):
+        log(f"[{chain}] halted at iter {state['halted']['iter']}: "
+            f"{'; '.join(state['halted']['problems'])}; remove 'halted' from the state to resume")
         return state
 
     workdir = os.path.abspath(workdir)
@@ -140,6 +147,11 @@ def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: in
                 f"loss {summary['loss_start']:.3f}->{summary['loss_end']:.3f} "
                 f"gate {summary['arena_new_wins']}/{coach.arena_games} "
                 f"{'ACCEPT' if summary['accepted'] else 'reject'} {summary['iteration_secs']:.0f}s")
+            problems = check_iteration(summary, int(fl["--games"][0]))
+            if problems:
+                state["halted"] = {"iter": it, "problems": problems, "at": _now()}
+                log(f"[{chain}] HALT after iter {it}: {'; '.join(problems)}")
+                break
             if len(pending_s) >= publish_every or state["iter"] >= min(target, stop_after):
                 _publish(store, chain, state, trainer, rhash, built, pending_s, pending_g, workdir, log)
                 pending_s, pending_g = [], []
@@ -153,7 +165,7 @@ def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: in
 
     state["job"] += 1
     state["done"] = state["iter"] >= target
-    state["updated"] = _now()
+    state["updated"] = state["job_finished"] = _now()
     store.write_state(chain, state)
     return state
 

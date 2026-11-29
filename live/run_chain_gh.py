@@ -5,8 +5,9 @@
 
 Resumes from the chain's latest release, runs until the time guard (or
 --iters-per-job), publishes, commits state/<chain>.json, and writes
-`done=true|false` and `iter=N` to $GITHUB_OUTPUT so the workflow can decide
-whether to dispatch the next job. Needs GH_TOKEN in the environment and a
+`done=`, `iter=` and `next=true|false` to $GITHUB_OUTPUT. `next` (live/chains.py)
+decides whether this job dispatches the next one or leaves it to the watchdog.
+A chain halted by the health bands (live/health.py) exits 1. Needs GH_TOKEN in the environment and a
 checkout of the repository as the working directory.
 """
 from __future__ import annotations
@@ -25,6 +26,7 @@ if str(ROOT) not in sys.path:
 def main(argv=None) -> int:
     from live import recipe
     from live.chain import run_job
+    from live.chains import wants_next_job
     from live.gh_store import GhCli, GitHubStore
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -51,12 +53,19 @@ def main(argv=None) -> int:
     state = run_job(store, chain, a.rule, workdir=workdir, seed=a.seed, workers=a.workers,
                     threads=a.threads, overrides=overrides, budget_secs=a.budget_secs,
                     max_iters=a.iters_per_job, publish_every=a.publish_every)
+    nxt = wants_next_job(chain, state)
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         with open(out, "a", encoding="utf-8") as f:
-            f.write(f"done={'true' if state['done'] else 'false'}\niter={state['iter']}\n")
+            f.write(f"done={'true' if state['done'] else 'false'}\niter={state['iter']}\n"
+                    f"next={'true' if nxt else 'false'}\n")
+    if state.get("halted"):
+        print(f"[{chain}] HALTED at iter {state['halted']['iter']}: "
+              f"{'; '.join(state['halted']['problems'])}")
+        return 1                      # a failed run; the watchdog raises the alarm
     print(f"[{chain}] job done: iter {state['iter']}, latest {state['latest_tag']}, "
-          f"chain {'finished' if state['done'] else 'continues'}")
+          f"chain {'finished' if state['done'] else 'continues'}"
+          f"{'' if nxt or state['done'] else ' (the watchdog starts the next job)'}")
     return 0
 
 

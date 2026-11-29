@@ -15,6 +15,11 @@ Modules (small and single-purpose):
     iteration.py        one training iteration (self-play, validate, train, gate)
     chain.py            one chain job: resume, iterate under the guard, publish
     run_chain_local.py  CLI: run chain jobs on this machine against a local store
+    gh_store.py         the same store on GitHub (Releases + committed state)
+    run_chain_gh.py     CLI: one chain job on GitHub Actions (chain.yml)
+    chains.py           which chains run, and their pace (job cap, gap between jobs)
+    health.py           per-iteration health bands; outside them the chain halts
+    watchdog.py         starts due jobs, recovers lost ones, raises alarms (watchdog.yml)
 
 It trains product (play) nets only: runs spread across machines are not
 bit-for-bit reproducible, so nothing here produces research results. Nothing
