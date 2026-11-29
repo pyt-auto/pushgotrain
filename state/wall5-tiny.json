@@ -4,7 +4,7 @@
   "recipe_hash": "6085d40c7be6e380",
   "seed": 0,
   "iter": 3,
-  "job": 2,
+  "job": 3,
   "latest_tag": "wall5-tiny-i00003",
   "net_sha256": "2316bcf498fc9ae66ed8f308fac4d75aa8094ab40cf2f32d58cf0f35d692193a",
   "retention_gaps": [
@@ -12,7 +12,7 @@
     -0.6667,
     0.5
   ],
-  "done": false,
+  "done": true,
   "created": "2026-11-29T19:52:40+00:00",
-  "updated": "2026-11-29T19:54:31+00:00"
+  "updated": "2026-11-29T19:54:33+00:00"
 }
