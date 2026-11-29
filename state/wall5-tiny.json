@@ -3,14 +3,15 @@
   "rule": "wall5",
   "recipe_hash": "6085d40c7be6e380",
   "seed": 0,
-  "iter": 1,
+  "iter": 2,
   "job": 1,
-  "latest_tag": "wall5-tiny-i00001",
-  "net_sha256": "b4b64ded6debf0325132ede7a26e1a1f17715b378ea28cded1fd16d9b179d9af",
+  "latest_tag": "wall5-tiny-i00002",
+  "net_sha256": "b1a2656114e0f7f01d9df1405819377a6b8154c79642a032c47c24eb9b959f98",
   "retention_gaps": [
-    -1.0
+    -1.0,
+    -0.6667
   ],
   "done": false,
   "created": "2026-11-29T19:52:40+00:00",
-  "updated": "2026-11-29T19:52:53+00:00"
+  "updated": "2026-11-29T19:53:44+00:00"
 }
