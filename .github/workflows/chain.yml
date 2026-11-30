@@ -20,14 +20,18 @@ on:
         description: Tiny test chain (shrunken recipe, separate chain)
         type: boolean
         default: true
+      # These two defaults MUST stay blank: GitHub replaces an input dispatched as
+      # blank with its default, and the watchdog dispatches them blank (the recipe's
+      # own values). A tiny default here once turned the real wall5 chain into a
+      # 3-iteration chain (2026-11-29). Give tiny values explicitly when testing.
       target_iters:
         description: Total iterations for the chain (blank = the recipe's)
         type: string
-        default: "3"
+        default: ""
       iters_per_job:
         description: Iterations per job (blank = until the time guard)
         type: string
-        default: "1"
+        default: ""
       budget_secs:
         description: Time budget per job in seconds
         type: string
