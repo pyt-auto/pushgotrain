@@ -14,7 +14,7 @@ on:
       rule:
         description: Rule to train
         type: choice
-        options: [wall5, cliff5]
+        options: [wall5, cliff5, wrap7]
         default: wall5
       tiny:
         description: Tiny test chain (shrunken recipe, separate chain)

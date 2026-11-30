@@ -11,12 +11,15 @@ never listed, so the watchdog leaves them alone.
                    > 0 = jobs never start the next, the watchdog does once the
                    gap has passed (a low, steady pace).
 
-Phase 3 runs one chain at a low cap: 5x5 wall, one job a day, seven jobs.
+Phase 3 runs 5x5 wall at a low cap: one job a day, seven jobs.
+7x7 wrap (#11) runs back to back: each job starts the next until the recipe's
+100 iterations (about 34 jobs, about 8 days); max_jobs is only a runaway cap.
 """
 from __future__ import annotations
 
 CHAINS: dict[str, dict] = {
     "wall5": {"enabled": True, "max_jobs": 7, "min_gap_hours": 24},
+    "wrap7": {"enabled": True, "max_jobs": 45, "min_gap_hours": 0},
 }
 
 # What a dispatched job is given (chain.yml inputs). Blank = the recipe's own value.

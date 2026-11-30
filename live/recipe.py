@@ -5,8 +5,8 @@ for that rule. A chain may change only the machine knobs in CHAIN_SETS and the
 measurements in CHAIN_DROPS below; the maintainer's tests fail if a recipe here
 drifts from the sanctioned one.
 
-Only the settle recipes (5x5 wall and cliff) are listed. Recipes without the
-end-of-game settle step train bots that are easy to exploit.
+Only settle recipes are listed (5x5 wall and cliff, 7x7 wrap). Recipes without
+the end-of-game settle step train bots that are easy to exploit.
 """
 from __future__ import annotations
 
@@ -34,6 +34,18 @@ RECIPES: dict[str, list[str]] = {
         "--strength-probe", "8", "--uct-sims", "1200", "--vs-random", "40", "--vs-uct", "40",
         "--settle-selfplay", "--score-utility", "0.25", "--settle-max-states", "100000",
         "--retention-buckets", "1.5", "6.5", "--retention-alarm", "0.05", "3",
+    ],
+    # The last sanctioned 7x7 wrap queue (train_kc_7x7_wrap_queue.ps1 at 50f7b0d) plus
+    # --settle-selfplay (maintainer decision 2026-11-30, docs/WRAP7_PLAN.md decision 3).
+    # No retention gauge: its komi buckets were fitted at 5x5 and 7x7's fair komi is unknown.
+    "wrap7": [
+        "--game", "pushgo", "--size", "7", "--rule", "wrap", "--komi", "0.5",
+        "--komi-range", "-4", "12", "--seed", "0",
+        "--channels", "64", "--blocks", "8", "--search", "gumbel", "--gumbel-actions", "16",
+        "--iters", "100", "--games", "96", "--sims", "120", "--eval-sims", "100",
+        "--arena-games", "16", "--replay-window", "8", "--epochs", "5", "--temp-threshold", "20",
+        "--strength-probe", "8", "--uct-sims", "800", "--vs-random", "40", "--vs-uct", "40",
+        "--settle-selfplay", "--score-utility", "0.25", "--settle-max-states", "100000",
     ],
 }
 
