@@ -3,10 +3,10 @@
   "rule": "wall5",
   "recipe_hash": "843f4605a80d1902",
   "seed": 0,
-  "iter": 55,
+  "iter": 57,
   "job": 3,
-  "latest_tag": "wall5-i00055",
-  "net_sha256": "3bf8dd321f4b2f5df4ed0f9eb6c560b33f9ddbfa992c8ff1af4e910f47d5cdef",
+  "latest_tag": "wall5-i00057",
+  "net_sha256": "a8cb7f3b5feb6f36698540c3833212e32555c368c2bfe58a4a0fbf67e52d602e",
   "retention_gaps": [
     -0.1385,
     0.0868,
@@ -62,10 +62,12 @@
     0.2365,
     0.0985,
     0.2339,
-    0.1591
+    0.1591,
+    0.0268,
+    0.0673
   ],
   "done": false,
   "created": "2026-11-30T14:27:23+00:00",
-  "updated": "2026-12-04T11:49:22+00:00",
+  "updated": "2026-12-04T12:49:05+00:00",
   "job_finished": "2026-12-03T07:32:21+00:00"
 }
