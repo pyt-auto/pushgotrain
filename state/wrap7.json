@@ -3,10 +3,10 @@
   "rule": "wrap7",
   "recipe_hash": "1df1fef8687b6403",
   "seed": 0,
-  "iter": 35,
+  "iter": 39,
   "job": 16,
-  "latest_tag": "wrap7-i00035",
-  "net_sha256": "814b15d713bf97e51428cc65020d50c6c2b2bbdd53143e8c21831391b24c2b94",
+  "latest_tag": "wrap7-i00039",
+  "net_sha256": "6f6107bb3c12adec3a51aee9ab13b5e2e2e91ee2903ed0d9e80d3493d8e0d251",
   "retention_gaps": [
     -0.3857,
     -0.1631,
@@ -42,10 +42,14 @@
     -0.2086,
     0.0129,
     -0.2027,
-    0.2364
+    0.2364,
+    -0.091,
+    0.0397,
+    0.0213,
+    0.3068
   ],
   "done": false,
   "created": "2026-11-30T14:27:10+00:00",
-  "updated": "2026-12-04T15:19:17+00:00",
+  "updated": "2026-12-04T19:48:45+00:00",
   "job_finished": "2026-12-04T15:19:17+00:00"
 }
