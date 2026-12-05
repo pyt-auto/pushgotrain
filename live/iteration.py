@@ -31,14 +31,19 @@ from pushgo.az import parallel
 from pushgo.az.coach import _sum_settle_infos
 
 from . import replay as replay_io
+from .poolwatch import watched_map
 
 
 class ChainTrainer:
     """Holds a Coach (for its configuration and helpers), the self-play pool,
     and the replay window in both forms (light, for saving; rebuilt, for training)."""
 
-    def __init__(self, coach, pool, validator, base_rules, seed: int):
+    def __init__(self, coach, pool, validator, base_rules, seed: int, *,
+                 log=print, stall_secs: float = 3600.0, beat_secs: float = 600.0):
         self.coach = coach
+        self.log = log
+        self.stall_secs = stall_secs     # no game finished for this long -> fail the job
+        self.beat_secs = beat_secs       # self-play progress + memory heartbeat
         self.pool = pool
         self.validator = validator
         self.base_rules = base_rules
@@ -58,7 +63,9 @@ class ChainTrainer:
         wpath = os.path.join(c.checkpoint_dir, "selfplay_net.pt")
         tasks = [(wpath, it, self.seed, it, g) for g in range(c.games_per_iter)]
         if self.pool.pool is not None:
-            return self.pool.pool.map(parallel._play, tasks, chunksize=1)
+            return watched_map(self.pool.pool, parallel._play, tasks,
+                               stall_secs=self.stall_secs, beat_secs=self.beat_secs,
+                               log=self.log, label=f"iter {it}: ")
         return [parallel._play(t) for t in tasks]
 
     def run(self, it: int) -> tuple[dict, list[dict]]:

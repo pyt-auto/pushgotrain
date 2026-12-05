@@ -119,7 +119,8 @@ def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: in
     base_rules = Rules(size=payload["size"], komi=payload["komi"], **payload["rule_flags"])
     validator = GameValidator(built.game, _komis(built.kwargs, built.game))
     pool = SelfPlayPool(payload, workers)
-    trainer = ChainTrainer(coach, pool, validator, base_rules, seed)
+    trainer = ChainTrainer(coach, pool, validator, base_rules, seed,
+                           log=lambda m: log(f"[{chain}] {m}"))
     if resume_dir:
         trainer.load_window(replay_io.load(os.path.join(resume_dir, "replay.npz")))
     log(f"[{chain}] job {state['job']}: start at iter {state['iter']}/{target} "
