@@ -4,7 +4,7 @@
   "recipe_hash": "1df1fef8687b6403",
   "seed": 0,
   "iter": 53,
-  "job": 23,
+  "job": 24,
   "latest_tag": "wrap7-i00053",
   "net_sha256": "a33b8433af7a28d302df25a18d6902b7e43e9859865f4b137d6fa9f4a2731ab9",
   "retention_gaps": [
@@ -64,6 +64,6 @@
   ],
   "done": false,
   "created": "2026-11-30T14:27:10+00:00",
-  "updated": "2026-12-06T10:42:39+00:00",
-  "job_finished": "2026-12-06T00:22:29+00:00"
+  "updated": "2026-12-06T10:42:41+00:00",
+  "job_finished": "2026-12-06T10:42:41+00:00"
 }
