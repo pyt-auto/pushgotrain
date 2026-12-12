@@ -22,6 +22,11 @@ release: an iteration is either published whole or lost whole.
 
 Publishing every `publish_every` iterations (not only at the end) bounds what a
 killed job can lose.
+
+Hang guard (live/phasewatch.py): the steps after self-play run under a watch
+that logs a heartbeat and fails the job when the process is blocked, and a
+deadline `budget_secs + DEADLINE_GRACE_SECS` after the loop starts dumps every
+thread's stack and exits, before GitHub's job timeout would cancel it in silence.
 """
 from __future__ import annotations
 
@@ -38,7 +43,14 @@ from . import replay as replay_io
 from .build import capture
 from .health import check_iteration
 from .iteration import ChainTrainer
+from .phasewatch import PhaseWatch, arm_deadline, disarm_deadline
 from .validate import GameValidator
+
+
+# Past the budget, still inside chain.yml's timeout-minutes: 18900 s budget + 1500 s
+# + about 2 minutes of job setup = about 342 of the 350 minutes. Generous on purpose: a
+# slow last iteration that would have finished before the timeout is not cut short.
+DEADLINE_GRACE_SECS = 1500
 
 
 class ChainError(RuntimeError):
@@ -119,8 +131,9 @@ def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: in
     base_rules = Rules(size=payload["size"], komi=payload["komi"], **payload["rule_flags"])
     validator = GameValidator(built.game, _komis(built.kwargs, built.game))
     pool = SelfPlayPool(payload, workers)
+    watch = PhaseWatch(log=lambda m: log(f"[{chain}] {m}"))
     trainer = ChainTrainer(coach, pool, validator, base_rules, seed,
-                           log=lambda m: log(f"[{chain}] {m}"))
+                           log=lambda m: log(f"[{chain}] {m}"), watch=watch)
     if resume_dir:
         trainer.load_window(replay_io.load(os.path.join(resume_dir, "replay.npz")))
     log(f"[{chain}] job {state['job']}: start at iter {state['iter']}/{target} "
@@ -129,6 +142,7 @@ def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: in
 
     pending_s, pending_g, longest = [], [], 0.0
     stop_after = state["iter"] + max_iters if max_iters is not None else target
+    arm_deadline(budget_secs + DEADLINE_GRACE_SECS)
     try:
         while state["iter"] < min(target, stop_after):
             left = budget_secs - (clock() - t_start)
@@ -159,6 +173,8 @@ def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: in
         if pending_s:
             _publish(store, chain, state, trainer, rhash, built, pending_s, pending_g, workdir, log)
     finally:
+        disarm_deadline()
+        watch.close()
         pool.close()
         shutil.rmtree(ckpt, ignore_errors=True)
         if resume_dir:

@@ -26,6 +26,7 @@ from __future__ import annotations
 import os
 import random
 import time
+from contextlib import nullcontext
 
 from pushgo.az import parallel
 from pushgo.az.coach import _sum_settle_infos
@@ -39,9 +40,11 @@ class ChainTrainer:
     and the replay window in both forms (light, for saving; rebuilt, for training)."""
 
     def __init__(self, coach, pool, validator, base_rules, seed: int, *,
-                 log=print, stall_secs: float = 3600.0, beat_secs: float = 600.0):
+                 log=print, stall_secs: float = 3600.0, beat_secs: float = 600.0,
+                 watch=None):
         self.coach = coach
         self.log = log
+        self.watch = watch               # live/phasewatch.PhaseWatch for the steps after self-play
         self.stall_secs = stall_secs     # no game finished for this long -> fail the job
         self.beat_secs = beat_secs       # self-play progress + memory heartbeat
         self.pool = pool
@@ -56,6 +59,9 @@ class ChainTrainer:
         self.coach.replay.clear()
         for b in self.light_window:
             self.coach.replay.append(replay_io.to_training(b, self.base_rules, self.conditioned))
+
+    def _phase(self, name: str, it: int):
+        return self.watch.phase(name, label=f"iter {it}: ") if self.watch else nullcontext()
 
     def _selfplay(self, it: int):
         c = self.coach
@@ -74,35 +80,38 @@ class ChainTrainer:
         t0 = time.perf_counter()
         results = self._selfplay(it)
         sp_secs = time.perf_counter() - t0
-        valid, dropped = self.validator.split(results)
-        bucket, cap_hits, infos = parallel._aggregate(valid, self.pool.payload)
-        light_bucket = [e for r in sorted(valid, key=lambda r: r[0]) for e in r[1]]
+        with self._phase("check games", it):
+            valid, dropped = self.validator.split(results)
+            bucket, cap_hits, infos = parallel._aggregate(valid, self.pool.payload)
+            light_bucket = [e for r in sorted(valid, key=lambda r: r[0]) for e in r[1]]
 
-        if not bucket:
-            raise RuntimeError(f"iteration {it}: every game failed validation: {dropped[:3]}")
-        c.replay.append(bucket)
-        self.light_window.append(light_bucket)
-        while len(c.replay) > c.replay_window:
-            c.replay.popleft()
-            self.light_window.pop(0)
-        train_examples = [e for b in c.replay for e in b]
+            if not bucket:
+                raise RuntimeError(f"iteration {it}: every game failed validation: {dropped[:3]}")
+            c.replay.append(bucket)
+            self.light_window.append(light_bucket)
+            while len(c.replay) > c.replay_window:
+                c.replay.popleft()
+                self.light_window.pop(0)
+            train_examples = [e for b in c.replay for e in b]
 
         t1 = time.perf_counter()
-        c.net.save_checkpoint(c.checkpoint_dir, "prev.pt")
-        prev = c.make_net()
-        prev.load_checkpoint(c.checkpoint_dir, "prev.pt")
-        trace = c.net.train(train_examples, epochs=c.train_epochs, batch_size=c.batch_size)
+        with self._phase("train", it):
+            c.net.save_checkpoint(c.checkpoint_dir, "prev.pt")
+            prev = c.make_net()
+            prev.load_checkpoint(c.checkpoint_dir, "prev.pt")
+            trace = c.net.train(train_examples, epochs=c.train_epochs, batch_size=c.batch_size)
         train_secs = time.perf_counter() - t1
 
         t2 = time.perf_counter()
-        c.rng = random.Random(f"{self.seed}:gate:{it}")
-        if c.arena_games:
-            new_wins = c.arena(c._blended_predict(c.net), c._blended_predict(prev), c.arena_games)
-            accepted = new_wins / c.arena_games >= c.accept_threshold
-        else:
-            new_wins, accepted = 0, True
-        if not accepted:
-            c.net.load_checkpoint(c.checkpoint_dir, "prev.pt")    # revert, as the Coach does
+        with self._phase("gate", it):
+            c.rng = random.Random(f"{self.seed}:gate:{it}")
+            if c.arena_games:
+                new_wins = c.arena(c._blended_predict(c.net), c._blended_predict(prev), c.arena_games)
+                accepted = new_wins / c.arena_games >= c.accept_threshold
+            else:
+                new_wins, accepted = 0, True
+            if not accepted:
+                c.net.load_checkpoint(c.checkpoint_dir, "prev.pt")    # revert, as the Coach does
         gate_secs = time.perf_counter() - t2
 
         n_valid = len(valid)

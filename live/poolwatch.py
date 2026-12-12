@@ -62,8 +62,9 @@ def _worker_pids(pool) -> list[int]:
 def memory_line(pids) -> str:
     avail = _meminfo_mb("MemAvailable")
     parts = [f"mem avail {avail} MB" if avail is not None else "mem avail ?"]
-    rss = [_rss_mb(p) for p in pids]
-    parts.append("worker rss " + ",".join("?" if r is None else str(r) for r in rss) + " MB")
+    if pids:
+        rss = [_rss_mb(p) for p in pids]
+        parts.append("worker rss " + ",".join("?" if r is None else str(r) for r in rss) + " MB")
     me = _rss_mb(os.getpid())
     if me is not None:
         parts.append(f"main rss {me} MB")
