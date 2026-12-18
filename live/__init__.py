@@ -20,6 +20,9 @@ Modules (small and single-purpose):
     chains.py           which chains run, and their pace (job cap, gap between jobs)
     health.py           per-iteration health bands; outside them the chain halts
     watchdog.py         starts due jobs, recovers lost ones, raises alarms (watchdog.yml)
+    poolwatch.py        fails a job whose self-play stalls
+    phasewatch.py       heartbeat + hang guard for the steps after self-play
+    denormal.py         flush-to-zero, subnormal cleaning at resume, CPU record
 
 It trains product (play) nets only: runs spread across machines are not
 bit-for-bit reproducible, so nothing here produces research results. Nothing

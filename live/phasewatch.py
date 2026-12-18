@@ -8,6 +8,11 @@ five hours until GitHub cancelled the job. All 16 such hangs (2026-11-30 to
 2026-12-11) came in the first iteration after a resume, and a retry of the same
 iteration finished in normal time. Nothing said where they were stuck.
 
+(Found with this watch, 2026-12-17: they were not stuck but slow. Training ran
+at a steady 1.00 cores for hours on Intel runners, where subnormal weights made
+it 17x slower; live/denormal.py is the fix. The watch stays as the guard for a
+real hang.)
+
 PhaseWatch: while a phase is open, a daemon thread looks every `poll_secs` and
 
   * logs a heartbeat every `beat_secs`: the phase, how long it has run, the CPU

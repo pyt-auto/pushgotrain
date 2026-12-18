@@ -27,6 +27,11 @@ Hang guard (live/phasewatch.py): the steps after self-play run under a watch
 that logs a heartbeat and fails the job when the process is blocked, and a
 deadline `budget_secs + DEADLINE_GRACE_SECS` after the loop starts dumps every
 thread's stack and exits, before GitHub's job timeout would cancel it in silence.
+
+Subnormal guard (live/denormal.py): the whole job runs with flush-to-zero on in
+the main thread, the starting net and optimizer state are cleaned of subnormal
+values, and the runner's CPU is logged and recorded in each iteration's summary.
+Subnormal weights made training 17x slower on Intel runners (the wrap7 timeouts).
 """
 from __future__ import annotations
 
@@ -41,6 +46,7 @@ from datetime import datetime, timezone
 from . import recipe as recipe_mod
 from . import replay as replay_io
 from .build import capture
+from .denormal import cpu_line, cpu_model, flush_denormals, zero_subnormals
 from .health import check_iteration
 from .iteration import ChainTrainer
 from .phasewatch import PhaseWatch, arm_deadline, disarm_deadline
@@ -75,12 +81,19 @@ def _komis(kwargs, game) -> list[float]:
     return sorted(ks)
 
 
-def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: int = 1,
-            threads: int = 1, overrides: dict | None = None, budget_secs: float = 5.25 * 3600,
-            guard_factor: float = 1.25, max_iters: int | None = None,
-            publish_every: int = 4, init_from: str | None = None, log=print,
-            clock=time.monotonic) -> dict:
-    """Run one job of `chain`; returns the new chain state."""
+def run_job(store, chain: str, rule: str, **kwargs) -> dict:
+    """Run one job of `chain` with flush-to-zero on; returns the new chain state.
+
+    Keywords: see _run_job."""
+    with flush_denormals() as ftz:
+        return _run_job(store, chain, rule, ftz=ftz, **kwargs)
+
+
+def _run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: int = 1,
+             threads: int = 1, overrides: dict | None = None, budget_secs: float = 5.25 * 3600,
+             guard_factor: float = 1.25, max_iters: int | None = None,
+             publish_every: int = 4, init_from: str | None = None, log=print,
+             clock=time.monotonic, ftz: bool = False) -> dict:
     t_start = clock()
     fl = recipe_mod.recipe_flags(rule, overrides)
     rhash = recipe_mod.recipe_hash(fl)
@@ -123,6 +136,8 @@ def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: in
     if resume_dir:
         net.load_checkpoint(resume_dir, "net.pt", restore_optimizer=True)
         _load_perm_gen(net, os.path.join(resume_dir, "perm_gen.pt"))
+    zeroed = zero_subnormals(net)        # a release or donor saved before flush-to-zero
+    cpu = cpu_model()
     coach._retention_gaps = list(state.get("retention_gaps", []))
 
     payload = {**coach.selfplay_build, "params": coach._selfplay_params()}
@@ -139,6 +154,8 @@ def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: in
     log(f"[{chain}] job {state['job']}: start at iter {state['iter']}/{target} "
         f"({'resumed from ' + state['latest_tag'] if resume_dir else 'fresh' + (' from donor' if init_from else '')}); "
         f"window={len(trainer.light_window)} workers={workers} budget={budget_secs:.0f}s")
+    log(f"[{chain}] {cpu_line(ftz)}; zeroed {zeroed} subnormal values in the starting "
+        f"net + optimizer state")
 
     pending_s, pending_g, longest = [], [], 0.0
     stop_after = state["iter"] + max_iters if max_iters is not None else target
@@ -153,6 +170,7 @@ def run_job(store, chain: str, rule: str, *, workdir, seed: int = 0, workers: in
             it = state["iter"]
             t_it = clock()
             summary, games = trainer.run(it)
+            summary["cpu"] = cpu
             longest = max(longest, clock() - t_it)
             pending_s.append(summary)
             pending_g.extend(games)
